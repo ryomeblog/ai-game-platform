@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>手数料率シミュレーター</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;700&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a money tool for one decision, newspaper-graphics restraint
+   IDEA a precision instrument: one profit-vs-volume scale with a readout, controls below it
+   PICTURE net profit lines for each fee rate across monthly sales, chosen rate in orange, break-even marked
+   COLOUR aluminium ground, black ink, orange pointer; night #141517
+   TYPE Geist 500 + Geist / Noto Sans JP
+   LAYOUT laptop: readout+chart left wide, inputs right; phone: title, readout, chart, inputs */
+:root{color-scheme:light dark;--bg:light-dark(#e9eaec,#141517);--panel:light-dark(#f7f7f8,#1d1f22);--ink:light-dark(#0d0e10,#ececee);--mute:light-dark(#5b5f66,#9a9ea6);--line:light-dark(#c9cbcf,#33363b);--acc:#ff4f00;--neg:light-dark(#b3261e,#ff7a70);--pos:light-dark(#0b7a3b,#5fd08f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Geist,"Noto Sans JP",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3vw,44px) max(4vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-size:clamp(28px,3.4vw,40px);line-height:1.08;letter-spacing:-.02em;margin:0 0 8px;font-weight:700;text-wrap:balance}
+h2{font-size:21px;line-height:1.2;margin:0 0 12px;letter-spacing:-.01em}
+.lead{color:var(--mute);margin:0;max-width:70ch}
+.grid{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);gap:20px;margin-top:20px;align-items:start}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:18px}
+.readout{display:flex;flex-wrap:wrap;gap:8px 28px;align-items:flex-end;margin-bottom:6px}
+.big{font-size:clamp(36px,5vw,58px);font-weight:700;letter-spacing:-.03em;line-height:1;white-space:nowrap}
+.big.neg{color:var(--neg)}
+.kv{color:var(--mute);font-size:14px}.kv b{color:var(--ink);font-size:20px;font-weight:600;white-space:nowrap;display:block}
+.fig{position:relative;min-height:330px;margin-top:10px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+svg text{font:13px Geist,"Noto Sans JP",sans-serif;fill:var(--mute);paint-order:stroke;stroke:var(--panel);stroke-width:4px}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;color:var(--mute);margin-top:6px}
+.legend i{display:inline-block;width:18px;height:3px;vertical-align:middle;margin-right:6px;background:var(--mute)}
+.ctrl{display:grid;gap:14px}
+details{border-top:1px solid var(--line);padding-top:10px}
+summary{cursor:pointer;font-weight:600;min-height:32px}
+.row{display:grid;grid-template-columns:minmax(0,1fr) 8.5em;gap:8px;align-items:center;margin:8px 0}
+.row label{font-size:14px;line-height:1.3}
+.row small{display:block;color:var(--mute);font-size:13px}
+input[type=number],select{font:16px Geist,sans-serif;width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);text-align:right}
+input:focus-visible,select:focus-visible,button:focus-visible,summary:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.rate{display:flex;gap:12px;align-items:center}
+input[type=range]{flex:1;accent-color:var(--acc);height:44px}
+.rate output{font-size:28px;font-weight:700;width:3.4em;text-align:right;white-space:nowrap}
+.presets{display:flex;flex-wrap:wrap;gap:8px}
+button{font:500 15px Geist,"Noto Sans JP",sans-serif;min-height:44px;padding:0 14px;border-radius:6px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.chk{display:flex;gap:8px;align-items:center;font-size:14px;min-height:36px}
+.chk input{width:20px;height:20px;accent-color:var(--acc)}
+.wf{display:grid;gap:6px;margin-top:4px}
+.wf div{display:grid;grid-template-columns:9.5em minmax(0,1fr) 7.5em;gap:10px;align-items:center;font-size:14px}
+.wf span.bar{height:16px;border-radius:3px;background:var(--line)}
+.wf span.bar.p{background:var(--ink)}.wf span.bar.n{background:var(--neg)}.wf span.bar.r{background:var(--acc)}
+.wf em{font-style:normal;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{font-weight:600;color:var(--mute)}
+td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+tr.sel td{background:color-mix(in srgb,var(--acc) 14%,transparent)}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px}
+.note{font-size:13px;color:var(--mute);margin:8px 0 0}
+.diagram{display:block;background:#fff;border:1px solid var(--line);border-radius:6px;overflow:auto}
+.diagram img{display:block;width:100%;height:auto;min-width:900px}
+.card a{color:inherit}
+@media(max-width:900px){.grid,.cols{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.wf div{grid-template-columns:7.5em minmax(0,1fr) 6.5em}table{font-size:13px}th,td{padding:6px 4px}.row{grid-template-columns:minmax(0,1fr) 7.5em}}
+@media(prefers-reduced-motion:no-preference){.wf span.bar{transition:width .25s}}
+</style>
+</head>
+<body>
+<header class="band"><div class="wrap">
+<h1 id="title">販売手数料とサーバー費用のシミュレーター</h1>
+<p class="lead" id="finding">計算中…</p>
+
+<div class="presets" id="providers" role="group" aria-label="料金を計算するクラウド" style="margin-top:16px"></div>
+
+<div class="grid">
+<section class="card" aria-label="結果">
+<div class="readout">
+<div><div class="kv">月の手残り（プラットフォーム）</div><div class="big" id="net">—</div></div>
+<div class="kv">損益分岐の販売本数<b id="be">—</b></div>
+<div class="kv">うちサーバー費用<b id="infra">—</b></div>
+<div class="kv">年間の手残り<b id="year">—</b></div>
+</div>
+<div class="fig"><svg id="chart" role="img" aria-label="月の販売本数と手残りの関係"></svg></div>
+<div class="legend" id="legend"></div>
+<h2 style="margin-top:22px">1か月のお金の流れ</h2>
+<div class="wf" id="wf"></div>
+<p class="note">消費税は「税込価格から税を除いた額を売上とする」簡易計算です（仕入税額控除などは考慮していません）。Stripe の手数料は返金しても戻らない前提です。</p>
+</section>
+
+<aside class="card ctrl" aria-label="条件">
+<div>
+<div class="kv" style="margin-bottom:6px">規模のプリセット</div>
+<div class="presets" id="presets"></div>
+</div>
+<div>
+<label for="rate" class="kv">販売手数料率</label>
+<div class="rate"><input type="range" id="rate" min="0" max="30" step="1"><output id="rateOut"></output></div>
+</div>
+<details open><summary>販売</summary>
+<div class="row"><label for="price">平均価格（税込・円）</label><input type="number" id="price" min="0" step="100"></div>
+<div class="row"><label for="buys">月の販売本数</label><input type="number" id="buys" min="0" step="100"></div>
+<div class="row"><label for="refund">返金率（%）</label><input type="number" id="refund" min="0" max="100" step="0.5"></div>
+<label class="chk"><input type="checkbox" id="taxIncl">価格は税込（消費税10%を除いて計算）</label>
+</details>
+<details open><summary>タイトル登録料（Steam・Epic は1本 $100）</summary>
+<div class="row"><label for="uploadFee">1タイトルの登録料（円）<small>0 で無料</small></label><input type="number" id="uploadFee" min="0" step="1000"></div>
+<div class="row"><label for="newTitles">月の新規タイトル数</label><input type="number" id="newTitles" min="0" step="1"></div>
+<div class="row"><label for="recoup">売上達成で返す割合（%）<small>Steam は売上$1,000で相殺</small></label><input type="number" id="recoup" min="0" max="100" step="5"></div>
+</details>
+<details><summary>利用者・配信</summary>
+<div class="row"><label for="mau">月間アクティブ利用者（MAU）</label><input type="number" id="mau" min="0" step="1000"></div>
+<div class="row"><label for="freeInst">無料ゲームのインストール/月</label><input type="number" id="freeInst" min="0" step="500"></div>
+<div class="row"><label for="gameGB">平均ゲームサイズ（GB）</label><input type="number" id="gameGB" min="0" step="0.5"></div>
+<div class="row"><label for="updGB">1MAU あたり更新量（GB/月）</label><input type="number" id="updGB" min="0" step="0.1"></div>
+<div class="row"><label for="hit">キャッシュヒット率（%）</label><input type="number" id="hit" min="0" max="100" step="5"></div>
+<div class="row"><label for="titles">公開中タイトル数</label><input type="number" id="titles" min="0" step="10"></div>
+<div class="row"><label for="devs">売上のある開発者数/月</label><input type="number" id="devs" min="0" step="5"></div>
+</details>
+<details><summary>ビルド（検査・チャンク化）</summary>
+<div class="row"><label for="builds">月のビルド数</label><input type="number" id="builds" min="0" step="10"></div>
+<div class="row"><label for="buildGB">1ビルドの新規ファイル（GB）</label><input type="number" id="buildGB" min="0" step="0.5"></div>
+<div class="row"><label for="speed">処理速度（MB/秒・1 vCPU）</label><input type="number" id="speed" min="1" step="5"></div>
+</details>
+<details><summary>決済・固定費・為替</summary>
+<div class="row"><label for="stripe">Stripe 決済手数料（%）</label><input type="number" id="stripe" min="0" step="0.1"></div>
+<div class="row"><label for="connDev">Connect 開発者1人あたり（円/月）<small>海外の一般料金 $2。日本は要確認</small></label><input type="number" id="connDev" min="0" step="10"></div>
+<div class="row"><label for="payPct">Connect 送金手数料（%）</label><input type="number" id="payPct" min="0" step="0.05"></div>
+<div class="row"><label for="domain">ドメイン（円/年）</label><input type="number" id="domain" min="0" step="500"></div>
+<div class="row"><label for="codesign">コード署名（円/年）<small>一般公開前に導入。0 で未導入</small></label><input type="number" id="codesign" min="0" step="5000"></div>
+<div class="row"><label for="fx">為替（円/ドル）</label><input type="number" id="fx" min="1" step="1"></div>
+</details>
+<button type="button" id="reset">初期値に戻す</button>
+</aside>
+</div>
+</div></header>
+
+<section class="band" style="padding-bottom:0"><div class="wrap card">
+<h2>Cloudflare と AWS の比較（今の手数料率と単価の条件）</h2>
+<div class="scroll"><table><thead><tr><th>規模</th><th class="n">サーバー費用<br>Cloudflare</th><th class="n">サーバー費用<br>AWS</th><th class="n">月の手残り<br>Cloudflare</th><th class="n">月の手残り<br>AWS</th></tr></thead><tbody id="cmp"></tbody></table></div>
+<p class="note">「今の入力」以外の行は、規模のプリセット（価格・本数・利用者・タイトル・ビルド）に差し替えて計算します。サーバー費用にはドメイン・コード署名を含みません。</p>
+</div></section>
+
+<section class="band"><div class="wrap cols">
+<div class="card">
+<h2 id="rtTitle">手数料率ごとの比較（今の条件）</h2>
+<div class="scroll"><table><thead><tr><th>手数料率</th><th class="n">月の手残り</th><th class="n">年間</th><th class="n">損益分岐</th><th class="n">開発者の取り分</th></tr></thead><tbody id="rt"></tbody></table></div>
+</div>
+<div class="card">
+<h2>他のストアの条件</h2>
+<div class="scroll"><table><thead><tr><th>ストア</th><th>手数料</th><th>登録料</th></tr></thead><tbody>
+<tr><td>Steam</td><td>30%（$1,000万超は25%、$5,000万超は20%）</td><td>1本 $100。売上 $1,000 で支払いと相殺</td></tr>
+<tr><td>Epic Games Store</td><td>最初の $100万/年は 0%、超過分 12%</td><td>1本 $100（回収可能とされる）</td></tr>
+<tr><td>Microsoft Store</td><td>12%（PC ゲーム）</td><td>個人・法人とも無料（2025〜2026年に廃止）</td></tr>
+<tr><td>itch.io</td><td>既定 10%（0〜100%で開発者が設定）</td><td>無料</td></tr>
+<tr><td>GOG</td><td>30% 前後とされる（審査制）</td><td>公表なし</td></tr>
+</tbody></table></div>
+<p class="note">2026年12月時点で確認できた公開情報。GOG の料率は公式の現行値を確認できていません。</p>
+</div>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap cols">
+<div class="card">
+<h2>サーバー費用の内訳（Cloudflare・月額）</h2>
+<div class="scroll"><table><thead><tr><th>項目</th><th>計算に使った量</th><th class="n">費用</th></tr></thead><tbody id="itCf"></tbody></table></div>
+<p class="note">単価：Workers Paid $5（1,000万リクエスト・3,000万CPUミリ秒込み）、R2 保存 $0.015/GB（10GB込み）・読み取り $0.36/100万回（1,000万回込み）・書き込み $4.50/100万回（100万回込み）、転送量は無料、Containers は込み枠（375 vCPU分・25 GiB時・200 GB時）を超えた分、Email Service $0.35/1,000通（3,000通込み）、Firebase 5万MAU超は $0.0055/MAU。チャンクは 1MB、Containers は 1 vCPU・4GiB・20GB で計算。D1・Queues・Workflows は込み枠内と仮定。</p>
+</div>
+<div class="card">
+<h2>サーバー費用の内訳（AWS 東京・月額）</h2>
+<div class="scroll"><table><thead><tr><th>項目</th><th>計算に使った量</th><th class="n">費用</th></tr></thead><tbody id="itAws"></tbody></table></div>
+<p class="note">単価：2026年12月8日に AWS の公開料金データ（Price List）で確認した東京の値。CloudFront（日本向け）$0.114/GB〜の段階制と HTTPS $1.20/100万回、S3 $0.025/GB、API Gateway $1.29/100万、Lambda（Arm）$0.20/100万＋$0.0000133/GB秒、DynamoDB 読み $0.1425・書き $0.715/100万、GuardDuty $0.1185/GB＋$0.282/1,000ファイル、SES $0.10/1,000通。Fargate Spot（$0.01562/vCPU時・$0.001708/GB時）は第三者の集計値。CloudFront の無料枠（1TB・1,000万回）、Lambda の無料枠（100万回・40万GB秒）、Cognito（1万MAU無料、超過 $0.015）は公式の料金ページで要確認。仮定：Lambda は 512MB・100ms、1ビルド 500ファイル。staging・tooling・監視は固定の概算。無料利用枠の期限や CloudFront の定額プランは考慮していません。</p>
+</div>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap card">
+<h2>想定のインフラ構成図：Cloudflare</h2>
+<a class="diagram" href="../docs/infra/cloudflare/cloudflare_single.drawio.png" target="_blank" rel="noopener"><img src="../docs/infra/cloudflare/cloudflare_single.drawio.png" alt="Cloudflare 版のインフラ構成図" loading="lazy"></a>
+<p class="note">クリックすると原寸で開きます。破線の枠の四角と「想定」は、構成案に明記がなく仮定した部分です。詳細は <a href="../docs/infra/cloudflare/CLOUDFLARE_PLAN.md">CLOUDFLARE_PLAN.md</a>。</p>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap card">
+<h2>想定のインフラ構成図：AWS</h2>
+<a class="diagram" href="../docs/infra/aws/aws_single.drawio.png" target="_blank" rel="noopener"><img src="../docs/infra/aws/aws_single.drawio.png" alt="AWS 版のインフラ構成図" loading="lazy"></a>
+<p class="note">クリックすると原寸で開きます。詳細は <a href="../docs/infra/aws/AWS_INFRA.md">AWS_INFRA.md</a>。</p>
+</div></section>
+
+<script>
+{
+const P={
+ beta:{name:'クローズドベータ',price:1500,buys:200,refund:3,newTitles:2,mau:1000,freeInst:500,gameGB:2,updGB:0.5,hit:85,titles:10,devs:8,builds:20,buildGB:2},
+ launch:{name:'立ち上げ期',price:1500,buys:2000,refund:3,newTitles:5,mau:10000,freeInst:3000,gameGB:2,updGB:0.5,hit:85,titles:50,devs:30,builds:60,buildGB:2},
+ grow:{name:'成長期',price:2000,buys:30000,refund:3,newTitles:30,mau:100000,freeInst:30000,gameGB:4,updGB:1,hit:90,titles:300,devs:180,builds:400,buildGB:3}
+};
+const BASE={rate:10,taxIncl:true,uploadFee:0,recoup:0,speed:40,stripe:3.6,connDev:310,payPct:0.25,domain:4000,codesign:0,fx:155};
+const ids=['rate','price','buys','refund','uploadFee','newTitles','recoup','mau','freeInst','gameGB','updGB','hit','titles','devs','builds','buildGB','speed','stripe','connDev','payPct','domain','codesign','fx'];
+const $=id=>document.getElementById(id);
+const yen=v=>(v<0?'−':'')+'¥'+Math.round(Math.abs(v)).toLocaleString('ja-JP');
+const num=v=>Math.round(v).toLocaleString('ja-JP');
+let preset='launch',provider='cf';
+const PROVIDERS={cf:'Cloudflare',aws:'AWS'};
+
+function read(){const s={};for(const id of ids)s[id]=parseFloat($(id).value)||0;s.taxIncl=$('taxIncl').checked;return s}
+function write(s){for(const id of ids)if(s[id]!==undefined)$(id).value=s[id];if(s.taxIncl!==undefined)$('taxIncl').checked=s.taxIncl}
+
+function usage(s){
+ const req=s.mau*300+s.buys*30,cpu=req*5;
+ const store=s.titles*s.gameGB*2+s.builds*s.buildGB+30+5;
+ const dlGB=(s.buys+s.freeInst)*s.gameGB+s.mau*s.updGB;
+ const classB=dlGB*1024*(1-s.hit/100);
+ const classA=s.builds*(s.buildGB*1024*0.6+500);
+ const sec=s.builds*s.buildGB*1024/Math.max(1,s.speed);
+ const emails=s.buys+s.builds*2+s.mau*0.05;
+ return {req,cpu,store,dlGB,classB,classA,sec,emails};
+}
+const o=(v,inc)=>Math.max(0,v-inc);
+const toYen=(items,s)=>items.map(([a,b,usd])=>({name:a,qty:b,yen:usd*s.fx}));
+
+function infraCf(s){
+ const {req,cpu,store,dlGB,classB,classA,sec,emails}=usage(s);
+ return toYen([
+  ['Workers Paid（本番）','基本料',5],
+  ['Workers Paid（staging）','基本料',5],
+  ['Workers リクエスト',num(req)+' 回',o(req,1e7)/1e6*0.30],
+  ['Workers CPU',num(cpu/1e6)+' 百万ms',o(cpu,3e7)/1e6*0.02],
+  ['R2 保存',num(store)+' GB',o(store,10)*0.015],
+  ['R2 読み取り（キャッシュ外）',num(classB)+' 回（配信 '+num(dlGB)+' GB）',o(classB,1e7)/1e6*0.36],
+  ['R2 書き込み',num(classA)+' 回',o(classA,1e6)/1e6*4.5],
+  ['Containers（ClamAV＋チャンク化）',num(sec/60)+' 分',o(sec/60,375)*60*0.00002+o(sec*4/3600,25)*3600*0.0000025+o(sec*20/3600,200)*3600*0.00000007],
+  ['Email Service',num(emails)+' 通',o(emails,3000)/1000*0.35],
+  ['Firebase Authentication',num(s.mau)+' MAU',o(s.mau,50000)*0.0055],
+  ['Google Cloud KMS（root 鍵）','鍵1つ',0.2]
+ ],s);
+}
+
+// CloudFront 日本向けの段階単価（GB の上限, $/GB）
+const CF_TIERS=[[10240,0.114],[51200,0.089],[153600,0.086],[512000,0.084],[1048576,0.080],[5242880,0.070],[Infinity,0.060]];
+function tiered(gb){let usd=0,from=0;for(const [to,p] of CF_TIERS){if(gb>from)usd+=(Math.min(gb,to)-from)*p;from=to}return usd}
+
+function infraAws(s){
+ const {req,store,dlGB,classB,classA,sec,emails}=usage(s);
+ const cfReq=dlGB*1024+req,scanGB=s.builds*s.buildGB,files=s.builds*500;
+ return toYen([
+  ['CloudFront 転送',num(dlGB)+' GB（1TB 無料）',tiered(o(dlGB,1024))],
+  ['CloudFront リクエスト',num(cfReq)+' 回',o(cfReq,1e7)/1e6*1.2],
+  ['S3 保存',num(store)+' GB',store*0.025],
+  ['S3 読み書き','読み '+num(classB)+'・書き '+num(classA)+' 回',classB/1e6*0.37+classA/1e6*4.7],
+  ['API Gateway',num(req)+' 回',req/1e6*1.29],
+  ['Lambda',num(req)+' 回',o(req,1e6)/1e6*0.2+o(req*0.05,4e5)*0.0000133334],
+  ['DynamoDB','読み '+num(req*3)+'・書き '+num(req*0.5),req*3/1e6*0.1425+req*0.5/1e6*0.715],
+  ['GuardDuty ウイルス検査',num(scanGB)+' GB・'+num(files)+' ファイル',scanGB*0.1185+files*0.000282],
+  ['Fargate Spot（チャンク化）',num(sec/60)+' 分',sec/3600*(0.01562+4*0.001708)],
+  ['SES',num(emails)+' 通',emails/1000*0.1],
+  ['Cognito',num(s.mau)+' MAU',o(s.mau,10000)*0.015],
+  ['WAF','Web ACL 1・ルール 3＋リクエスト',8+req/1e6*0.6],
+  ['KMS・Secrets Manager','鍵 1・シークレット 2',1.8],
+  ['CloudWatch・Route 53','固定の概算',4],
+  ['staging アカウント','固定の概算（$5〜10）',7.5],
+  ['tooling（CI/CD）','固定の概算（$5〜15）',10]
+ ],s);
+}
+const INFRA={cf:infraCf,aws:infraAws};
+
+function calc(s,p=provider){
+ const r=s.rate/100,G=s.buys*s.price,R=G*s.refund/100,net=G-R;
+ const tx=s.taxIncl?1.1:1,S=net/tx;
+ const comm=S*r,dev=S-comm;
+ const up=s.newTitles*s.uploadFee*(1-s.recoup/100)/tx;
+ const stripe=G*s.stripe/100;
+ const conn=s.devs*s.connDev+dev*s.payPct/100;
+ const it=INFRA[p](s),inf=it.reduce((a,b)=>a+b.yen,0);
+ const fixed=(s.domain+s.codesign)/12;
+ return {G,R,S,comm,dev,up,stripe,conn,inf,it,fixed,net:comm+up-stripe-conn-inf-fixed};
+}
+function scaled(s,k){return Object.assign({},s,{buys:s.buys*k,mau:s.mau*k,freeInst:s.freeInst*k})}
+function breakEven(s){
+ if(s.buys<=0)return null;
+ if(calc(scaled(s,40)).net<0)return null;
+ let lo=0,hi=40;for(let i=0;i<50;i++){const m=(lo+hi)/2;if(calc(scaled(s,m)).net>=0)hi=m;else lo=m}
+ return s.buys*hi;
+}
+
+const RATES=[5,10,12,15,30];
+function draw(){
+ const s=read(),c=calc(s),be=breakEven(s);
+ $('rateOut').textContent=s.rate+'%';
+ $('net').textContent=yen(c.net);$('net').className='big'+(c.net<0?' neg':'');
+ $('be').textContent=be===null?'到達しない':'月 '+num(be)+' 本';
+ $('infra').textContent=yen(c.inf+c.fixed)+'/月';
+ $('year').textContent=yen(c.net*12);
+ $('finding').textContent=PROVIDERS[provider]+' 構成で、手数料 '+s.rate+'%・月 '+num(s.buys)+' 本（平均 '+yen(s.price)+'）の場合、プラットフォームの手残りは月 '+yen(c.net)+'。'+(be===null?'この手数料率では販売本数を増やしても黒字になりません。':'損益分岐は月 '+num(be)+' 本です。')+'サーバー費用は売上の '+(c.S>0?((c.inf+c.fixed)/c.S*100).toFixed(1):'—')+'% です。';
+ const rows=[['売上（税抜・返金後）',c.S,'p'],['開発者へ支払う額',-c.dev,''],['手数料収入',c.comm,'r'],['登録料収入',c.up,'r'],['Stripe 決済手数料',-c.stripe,'n'],['Stripe Connect',-c.conn,'n'],['サーバー費用',-c.inf,'n'],['ドメイン・署名',-c.fixed,'n'],['手残り',c.net,c.net<0?'n':'r']];
+ const mx=Math.max(1,...rows.map(r=>Math.abs(r[1])));
+ $('wf').innerHTML=rows.map(([n,v,k])=>'<div><span>'+n+'</span><span class="bar '+k+'" style="width:'+(Math.abs(v)/mx*100).toFixed(2)+'%"></span><em>'+yen(v)+'</em></div>').join('');
+ for(const [p,id] of [['cf','itCf'],['aws','itAws']]){const x=calc(s,p);
+  $(id).innerHTML=x.it.map(i=>'<tr><td>'+i.name+'</td><td>'+i.qty+'</td><td class="n">'+yen(i.yen)+'</td></tr>').join('')+'<tr><td>ドメイン・コード署名</td><td>年額÷12</td><td class="n">'+yen(x.fixed)+'</td></tr><tr><td><b>合計</b></td><td></td><td class="n"><b>'+yen(x.inf+x.fixed)+'</b></td></tr>';}
+ $('cmp').innerHTML=[['今の入力',s],...Object.values(P).map(v=>[v.name,Object.assign({},s,v)])].map(([n,t],i)=>{const a=calc(t,'cf'),b=calc(t,'aws');return '<tr'+(i===0?' class="sel"':'')+'><td>'+n+'</td><td class="n">'+yen(a.inf)+'</td><td class="n">'+yen(b.inf)+'</td><td class="n">'+yen(a.net)+'</td><td class="n">'+yen(b.net)+'</td></tr>'}).join('');
+ for(const b of document.querySelectorAll('#providers button')){b.classList.toggle('on',b.dataset.k===provider);b.setAttribute('aria-pressed',b.dataset.k===provider)}
+ const tr=[0,5,8,10,12,15,20,30];if(!tr.includes(s.rate))tr.push(s.rate);tr.sort((a,b)=>a-b);
+ $('rt').innerHTML=tr.map(r=>{const t=Object.assign({},s,{rate:r}),x=calc(t),b=breakEven(t);return '<tr'+(r===s.rate?' class="sel"':'')+'><td>'+r+'%</td><td class="n">'+yen(x.net)+'</td><td class="n">'+yen(x.net*12)+'</td><td class="n">'+(b===null?'到達しない':num(b)+' 本')+'</td><td class="n">'+(100-r)+'%</td></tr>'}).join('');
+ chart(s,be);
+ for(const b of document.querySelectorAll('#presets button'))b.classList.toggle('on',b.dataset.k===preset);
+ try{localStorage.setItem('feeSim',JSON.stringify(Object.assign(s,{preset,provider})))}catch(e){}
+}
+
+function chart(s,be){
+ const svg=$('chart'),W=svg.clientWidth,H=svg.clientHeight;if(!W||!H)return;
+ const m={l:W<520?58:76,r:W<520?40:56,t:14,b:36},iw=W-m.l-m.r,ih=H-m.t-m.b;
+ const xMax=Math.max(s.buys*2,(be||0)*1.4,100),N=60;
+ const lines=[...new Set([...RATES,s.rate])].map(r=>{const t=Object.assign({},s,{rate:r});const pts=[];for(let i=0;i<=N;i++){const b=xMax*i/N;pts.push([b,calc(scaled(t,s.buys>0?b/s.buys:0)).net])}return {r,pts}});
+ let yMin=0,yMax=0;for(const l of lines)for(const p of l.pts){yMin=Math.min(yMin,p[1]);yMax=Math.max(yMax,p[1])}
+ if(yMax===yMin)yMax=yMin+1;const pad=(yMax-yMin)*.06;yMin-=pad;yMax+=pad;
+ const X=v=>m.l+v/xMax*iw,Y=v=>m.t+(yMax-v)/(yMax-yMin)*ih;
+ const step=v=>{const p=Math.pow(10,Math.floor(Math.log10(v)));const f=v/p;return (f<2?2:f<5?5:10)*p/2};
+ const ys=step((yMax-yMin)/2),xs=step(xMax/(W<520?2:3));
+ let g='';
+ for(let v=Math.ceil(yMin/ys)*ys;v<=yMax;v+=ys)g+='<line x1="'+m.l+'" x2="'+(W-m.r)+'" y1="'+Y(v)+'" y2="'+Y(v)+'" stroke="var(--line)" stroke-width="'+(Math.abs(v)<1e-9?1.6:.6)+'"/><text x="'+(m.l-8)+'" y="'+(Y(v)+4)+'" text-anchor="end">'+(Math.abs(v)>=1e6?(v/1e6).toFixed(Math.abs(v)>=1e7?0:1)+'百万':Math.abs(v)>=1e4?Math.round(v/1e4)+'万':Math.round(v))+'</text>';
+ for(let v=0;v<=xMax;v+=xs)g+='<text x="'+X(v)+'" y="'+(H-12)+'" text-anchor="middle">'+num(v)+'</text>';
+ g+='<text x="'+(W-m.r)+'" y="'+(H-12+0)+'" text-anchor="end" dy="-16">本/月</text>';
+ for(const l of lines){const on=l.r===s.rate;const d=l.pts.map((p,i)=>(i?'L':'M')+X(p[0]).toFixed(1)+' '+Y(p[1]).toFixed(1)).join(' ');
+  g+='<path d="'+d+'" fill="none" stroke="'+(on?'var(--acc)':'var(--mute)')+'" stroke-width="'+(on?3.2:1.2)+'" opacity="'+(on?1:.55)+'"/>';
+  const last=l.pts[N];g+='<text x="'+(X(last[0])+6)+'" y="'+(Y(last[1])+4)+'" style="fill:'+(on?'var(--acc)':'var(--mute)')+';font-weight:'+(on?700:400)+'">'+l.r+'%</text>'}
+ if(s.buys>0){const c=calc(s);g+='<line x1="'+X(s.buys)+'" x2="'+X(s.buys)+'" y1="'+m.t+'" y2="'+(H-m.b)+'" stroke="var(--ink)" stroke-dasharray="3 4" stroke-width="1"/><circle cx="'+X(s.buys)+'" cy="'+Y(c.net)+'" r="5.5" fill="var(--acc)" stroke="var(--panel)" stroke-width="2"/><text x="'+(X(s.buys)+8)+'" y="'+(m.t+14)+'" style="fill:var(--ink)">今の想定</text>'}
+ if(be!==null&&be<=xMax)g+='<circle cx="'+X(be)+'" cy="'+Y(0)+'" r="4.5" fill="var(--panel)" stroke="var(--acc)" stroke-width="2.5"/><text x="'+X(be)+'" y="'+(Y(0)+20)+'" text-anchor="middle" style="fill:var(--acc)">分岐 '+num(be)+'本</text>';
+ svg.innerHTML=g;
+ $('legend').innerHTML='<span><i style="background:var(--acc);height:4px"></i>選択中の手数料率（'+s.rate+'%）</span><span><i></i>比較用（'+RATES.filter(r=>r!==s.rate).join('・')+'%）</span><span>横軸：月の販売本数（MAU と無料インストールも比例）／縦軸：月の手残り（円）</span>';
+}
+
+$('providers').innerHTML=Object.entries(PROVIDERS).map(([k,v])=>'<button type="button" data-k="'+k+'">'+v+' で計算</button>').join('');
+$('providers').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;provider=b.dataset.k;draw()});
+$('presets').innerHTML=Object.entries(P).map(([k,v])=>'<button type="button" data-k="'+k+'">'+v.name+'</button>').join('');
+$('presets').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;preset=b.dataset.k;write(P[preset]);draw()});
+for(const id of ids)$(id).addEventListener('input',()=>{draw()});
+$('taxIncl').addEventListener('change',draw);
+$('reset').addEventListener('click',()=>{preset='launch';write(BASE);write(P.launch);draw()});
+let saved=null;try{saved=JSON.parse(localStorage.getItem('feeSim')||'null')}catch(e){}
+write(BASE);write(P.launch);if(saved){preset=saved.preset||'launch';provider=PROVIDERS[saved.provider]?saved.provider:'cf';write(saved)}
+const ro=new ResizeObserver(()=>chart(read(),breakEven(read())));ro.observe($('chart'));
+draw();
+}
+</script>
+</body>
+</html>
